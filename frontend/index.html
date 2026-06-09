@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocialConnect | Feed</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-900 font-sans min-h-screen">
+
+    <nav class="bg-white shadow-sm p-4 sticky top-0 z-50">
+        <div class="max-w-2xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-blue-600 tracking-tight">SocialConnect.</h1>
+            <button onclick="logout()" class="text-gray-500 hover:text-gray-800 font-medium">Logout</button>
+        </div>
+    </nav>
+
+    <main class="max-w-2xl mx-auto p-4 mt-6">
+        
+        <div class="bg-white p-6 rounded-2xl shadow-sm mb-8 border border-gray-100">
+            <textarea id="post-content" rows="3" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" placeholder="What's on your mind?"></textarea>
+            <div class="flex justify-end mt-4">
+                <button onclick="createPost()" class="bg-blue-600 text-white px-6 py-2 rounded-full font-bold hover:bg-blue-700 transition shadow-md">Post</button>
+            </div>
+        </div>
+
+        <div id="feed-container" class="space-y-6">
+            <p class="text-center text-gray-500">Loading your feed...</p>
+        </div>
+
+    </main>
+
+    <script>
+        // Check if user is logged in
+        const currentUser = JSON.parse(localStorage.getItem('social_user'));
+        
+        // If not logged in, we will build a login page next! For now, let's mock a user for testing.
+        if (!currentUser) {
+            alert("You need to log in! We will build the login page next.");
+        }
+
+        // Fetch and display posts
+        async function loadFeed() {
+            try {
+                const response = await fetch('/api/posts');
+                const posts = await response.json();
+                
+                const container = document.getElementById('feed-container');
+                container.innerHTML = ''; 
+
+                if (posts.length === 0) {
+                    container.innerHTML = '<p class="text-center text-gray-500 font-medium py-10">No posts yet. Be the first to share something!</p>';
+                    return;
+                }
+
+                posts.forEach(post => {
+                    const postCard = `
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                            <div class="flex items-center gap-3 mb-4">
+                                <div class="w-10 h-10 bg-gradient-to-tr from-blue-500 to-purple-500 rounded-full flex justify-center items-center text-white font-bold text-lg">
+                                    ${post.username.charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-gray-900">${post.username}</h3>
+                                    <p class="text-xs text-gray-400">${new Date(post.timestamp).toLocaleString()}</p>
+                                </div>
+                            </div>
+                            <p class="text-gray-800 text-lg mb-6">${post.content}</p>
+                            <div class="flex items-center gap-6 border-t border-gray-100 pt-4">
+                                <button onclick="likePost(${post.id})" class="flex items-center gap-2 text-gray-500 hover:text-blue-600 font-medium transition">
+                                    ❤️ <span>${post.like_count} Likes</span>
+                                </button>
+                                <button class="flex items-center gap-2 text-gray-500 hover:text-blue-600 font-medium transition">
+                                    💬 <span>Comment</span>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML += postCard;
+                });
+            } catch (error) {
+                document.getElementById('feed-container').innerHTML = '<p class="text-center text-red-500">Error loading feed.</p>';
+            }
+        }
+
+        // Create a new post
+        async function createPost() {
+            const content = document.getElementById('post-content').value;
+            if (!content) return alert("Post cannot be empty!");
+            if (!currentUser) return alert("Please log in first!");
+
+            try {
+                const response = await fetch('/api/posts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: currentUser.id, content: content })
+                });
+
+                if (response.ok) {
+                    document.getElementById('post-content').value = '';
+                    loadFeed(); // Reload the feed to show the new post!
+                }
+            } catch (error) {
+                alert("Error creating post.");
+            }
+        }
+
+        // Like a post
+        async function likePost(postId) {
+            if (!currentUser) return alert("Please log in to like posts!");
+            try {
+                await fetch(`/api/posts/${postId}/like`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: currentUser.id })
+                });
+                loadFeed(); // Refresh to update the like count
+            } catch (error) {
+                console.error("Error liking post");
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('social_user');
+            window.location.reload();
+        }
+
+        loadFeed();
+    </script>
+</body>
+</html>
